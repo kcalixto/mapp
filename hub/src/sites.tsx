@@ -26,6 +26,16 @@ export const sites: Site[] = [
     title: "Card Plenária UP",
   },
   {
+    slug: "casinha-dev",
+    url: "https://d2bcyocops736g.cloudfront.net",
+    title: "Casinha - DEV",
+  },
+  {
+    slug: "luna-dev",
+    url: "https://d2b6kp2r1vdm9m.cloudfront.net/",
+    title: "Luna - DEV",
+  },
+  {
     slug: "livraria",
     url: "https://edicoes.zonasul.click",
     title: "Livraria",
