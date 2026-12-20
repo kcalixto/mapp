@@ -1,3 +1,13 @@
+# Hub (PWA) — `hub/`
+
+Hub de sites instalável como PWA (substituiu o antigo app React Native + WebView, removido). Vite + React + TS + `vite-plugin-pwa` (Workbox `generateSW`).
+
+- Lista de sites em `hub/src/sites.tsx` (`{ slug, url, title, cover?, icon? }`; cover padrão `/public/<slug>.jpg`).
+- Manifest + service worker configurados em `hub/vite.config.ts`: precache só do shell (js/css/html/svg + ícones); covers via runtime cache CacheFirst (`covers`); Google Fonts em cache; `registerType: "autoUpdate"`.
+- Ícones gerados de `hub/public/icon.svg` com `npx pwa-assets-generator` (config `hub/pwa-assets.config.ts`); PNGs commitados em `hub/public/`.
+- Comandos: `npm run dev` (sem SW), `npm run build`, `npm run preview` (testar PWA/offline), `npm run lint` (oxlint). Sem testes.
+- Deploy: parte da stack `apps/serverless.yml` (bucket S3 privado `mapp-hub-prod` + CloudFront com OAC → HTTPS, obrigatório para PWA). **`index.html`, `sw.js`, `registerSW.js`, `manifest.webmanifest` e `workbox-*.js` precisam ficar `no-cache`** (params do `s3Sync`), senão o app instalado fica preso numa versão velha. Ao renomear/adicionar arquivos de entrada do SW, atualizar esses globs e a invalidação no workflow.
+
 # Apps
 
 1. msg-template

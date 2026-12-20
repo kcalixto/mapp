@@ -10,6 +10,16 @@
       ],
       "port": 5173,
       "autoPort": true
+    },
+    {
+      "name": "hub-preview",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": [
+        "-c",
+        "export PATH=\"$HOME/.nvm/versions/node/v22.16.0/bin:$PATH\" && npm --prefix hub run preview -- --port \"$PORT\" --strictPort"
+      ],
+      "port": 4173,
+      "autoPort": true
     }
   ]
 }

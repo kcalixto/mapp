@@ -32,8 +32,23 @@ custom:
     msgTemplate: mapp-wpp-template-${sls:stage}
     cardGenerator: mapp-card-generator-${sls:stage}
     bilheteUnico: mapp-bilhete-unico-${sls:stage}
+    hub: mapp-hub-${sls:stage}
 
   s3Sync:
+    # hub: PWA (Vite build, run `npm run build` in ../hub first), served via CloudFront.
+    # index.html / service worker / manifest MUST be no-cache, or installed
+    # clients get stuck on an old version.
+    - bucketName: ${self:custom.bucketName.hub}
+      localDir: ../hub/dist
+      deleteRemoved: true
+      params:
+        - 'assets/**':
+            CacheControl: 'public,max-age=31536000,immutable'
+        - '{index.html,sw.js,registerSW.js,manifest.webmanifest}':
+            CacheControl: no-cache
+        - 'workbox-*.js':
+            CacheControl: no-cache
+
     # msg-template: Vite build output (run `npm run build` in msg-template first)
     - bucketName: ${self:custom.bucketName.msgTemplate}
       localDir: msg-template/dist
@@ -135,8 +150,78 @@ resources:
               Action: s3:GetObject
               Resource: !Sub '${BilheteUnicoBucket.Arn}/*'
 
+    # ---- hub (PWA): private bucket + CloudFront (HTTPS is required for PWAs) ----
+    HubBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:custom.bucketName.hub}
+
+    HubOriginAccessControl:
+      Type: AWS::CloudFront::OriginAccessControl
+      Properties:
+        OriginAccessControlConfig:
+          Name: ${self:custom.bucketName.hub}-oac
+          OriginAccessControlOriginType: s3
+          SigningBehavior: always
+          SigningProtocol: sigv4
+
+    HubDistribution:
+      Type: AWS::CloudFront::Distribution
+      Properties:
+        DistributionConfig:
+          Enabled: true
+          Comment: mapp hub (PWA)
+          DefaultRootObject: index.html
+          HttpVersion: http2and3
+          IPV6Enabled: true
+          PriceClass: PriceClass_All
+          Origins:
+            - Id: hub-s3
+              DomainName: !GetAtt HubBucket.RegionalDomainName
+              OriginAccessControlId: !GetAtt HubOriginAccessControl.Id
+              S3OriginConfig:
+                OriginAccessIdentity: ''
+          DefaultCacheBehavior:
+            TargetOriginId: hub-s3
+            ViewerProtocolPolicy: redirect-to-https
+            Compress: true
+            AllowedMethods: [GET, HEAD, OPTIONS]
+            CachedMethods: [GET, HEAD]
+            # Managed "CachingOptimized" (min TTL 0, honours origin Cache-Control)
+            CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          # Private bucket answers 403 for missing keys: serve the SPA shell.
+          CustomErrorResponses:
+            - ErrorCode: 403
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+              ErrorCachingMinTTL: 10
+            - ErrorCode: 404
+              ResponseCode: 200
+              ResponsePagePath: /index.html
+              ErrorCachingMinTTL: 10
+
+    HubBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref HubBucket
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Effect: Allow
+              Principal:
+                Service: cloudfront.amazonaws.com
+              Action: s3:GetObject
+              Resource: !Sub '${HubBucket.Arn}/*'
+              Condition:
+                StringEquals:
+                  AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${HubDistribution}'
+
   Outputs:
     MsgTemplateWebsiteURL:
       Value: !GetAtt MsgTemplateBucket.WebsiteURL
     BilheteUnicoWebsiteURL:
       Value: !GetAtt BilheteUnicoBucket.WebsiteURL
+    HubURL:
+      Value: !Sub 'https://${HubDistribution.DomainName}'
+    HubDistributionId:
+      Value: !Ref HubDistribution

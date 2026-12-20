@@ -1,56 +1,57 @@
 # mapp
 
-Monorepo com três áreas:
+Monorepo com duas áreas:
 
-| Pasta     | O que é                                                              |
-| --------- | -------------------------------------------------------------------- |
-| `mobile/` | App Android (bare React Native) que exibe um site em webview         |
-| `hub/`    | Web app (Vite + React + TS) mobile-first: hub de sites, deploy no S3 |
-| `apps/`   | Sites/serviços linkados pelo hub — stack única serverless@v3, ver [`apps/README.md`](apps/README.md) |
+| Pasta   | O que é                                                                                              |
+| ------- | ---------------------------------------------------------------------------------------------------- |
+| `hub/`  | PWA (Vite + React + TS) mobile-first: hub de sites, instalável no celular, servido via CloudFront     |
+| `apps/` | Sites/serviços linkados pelo hub + a infra do próprio hub: stack única serverless@v3, ver [`apps/README.md`](apps/README.md) |
 
-Requisito: Node >= 20.
+Requisito: Node >= 22.
 
-## `mobile/` — app Android (webview)
-
-```sh
-cd mobile
-npm install
-npx react-native run-android
-```
-
-- A URL exibida fica na constante `WEB_URL` em [`mobile/App.tsx`](mobile/App.tsx) (placeholder `https://example.com` — trocar pela URL final).
-- O botão voltar do Android navega o histórico da webview antes de sair do app.
-
-## `hub/` — hub de sites (Vite + React)
+## `hub/`: hub de sites (PWA)
 
 ```sh
 cd hub
 npm install
-npm run dev      # desenvolvimento
-npm run build    # gera dist/
+npm run dev      # desenvolvimento (sem service worker)
+npm run build    # gera dist/ com sw.js + manifest.webmanifest
+npm run preview  # serve o dist/ em localhost: testa o PWA/offline de verdade
 ```
+
+### Instalar no celular
+
+A URL de produção é o output `HubURL` da stack (`https://<id>.cloudfront.net`; veja com `cd apps && npx serverless info --stage prod --verbose`).
+
+- **Android (Chrome):** abrir a URL, menu ⋮, **Instalar app**.
+- **iOS (Safari):** abrir a URL, Compartilhar, **Adicionar à Tela de Início**.
+
+O app abre em tela cheia (standalone) e funciona offline (o shell e os covers ficam em cache pelo service worker). Os sites linkados ainda precisam de rede.
+
+Tocar num card navega para o site. Como ele está fora do escopo do PWA, no Android abre numa aba sobreposta (Custom Tab) com um **X** que volta ao hub.
+
+Atualizações: cada deploy gera um `sw.js` novo, e o app instalado se atualiza sozinho na próxima abertura (`registerType: "autoUpdate"`).
 
 ### Adicionar um site ao hub
 
-1. Adicione uma entrada em [`hub/src/sites.ts`](hub/src/sites.ts): `{ slug, url, title }`.
-2. Coloque o cover em `hub/public/<slug>.jpg` (ex.: `bilhete-unico-app.jpg`).
-3. A config é importada no build — é preciso rebuild + deploy para refletir mudanças.
+1. Adicione uma entrada em [`hub/src/sites.tsx`](hub/src/sites.tsx): `{ slug, url, title }` (opcionais: `cover`, `icon`).
+2. Coloque o cover em `hub/public/<slug>.jpg` (ex.: `bilhete-unico-app.jpg`). Se for outro formato, informe o caminho em `cover` (ex.: `cover: "/luna-dev.png"`).
+3. A config é importada no build, então é preciso rebuild + deploy para refletir mudanças.
 
-Tocar num card navega na própria página (`<a href>`); dentro da webview do app isso troca a página exibida, e o voltar do Android retorna ao hub.
+### Ícones do PWA
 
-## Deploy do hub (GitHub Actions → S3)
+Gerados a partir de [`hub/public/icon.svg`](hub/public/icon.svg). Depois de editar o SVG:
 
-Workflow: [`.github/workflows/deploy-hub.yml`](.github/workflows/deploy-hub.yml)
+```sh
+cd hub && npx pwa-assets-generator
+```
 
-- Dispara em push na `main` que toque `hub/**` (ou manualmente via *Run workflow*).
-- Builda e sincroniza `dist/` para o bucket **`mapp-hub-ui-sa-east-1`** (região `sa-east-1`).
-- Assets versionados com cache longo; `index.html` com `no-cache`.
-- Credenciais: **variáveis de repositório** (Settings → Secrets and variables → Actions → Variables) `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY`.
-- O provisionamento do bucket (static website hosting ou CloudFront) fica fora deste repo.
+e commite os PNGs gerados em `hub/public/`.
 
-## Deploy dos apps (GitHub Actions → Serverless v3)
+## Deploy (GitHub Actions → Serverless v3)
 
 Workflow: [`.github/workflows/deploy-apps.yml`](.github/workflows/deploy-apps.yml)
 
-- Dispara em push na `main` que toque `apps/**` (ou manualmente via *Run workflow*).
-- Uma única stack CloudFormation (`apps/serverless.yml`) provisiona e sincroniza todos os apps. Detalhes e runbook de migração em [`apps/README.md`](apps/README.md).
+- Dispara em push na `main` que toque `apps/**` ou `hub/**` (ou manualmente via *Run workflow*).
+- Uma única stack CloudFormation (`apps/serverless.yml`) provisiona e sincroniza todos os apps **e o hub** (bucket S3 privado `mapp-hub-prod` + CloudFront com HTTPS). Detalhes e runbook em [`apps/README.md`](apps/README.md).
+- Credenciais: secrets `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY` do repositório.

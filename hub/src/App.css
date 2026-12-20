@@ -2,7 +2,8 @@
   position: relative;
   max-width: 480px;
   margin: 0 auto;
-  padding: 16px 16px calc(24px + env(safe-area-inset-bottom));
+  padding: calc(16px + env(safe-area-inset-top)) 16px
+    calc(24px + env(safe-area-inset-bottom));
 }
 
 /* ---- fundo: linhas de metrô ---- */

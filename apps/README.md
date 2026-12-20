@@ -9,15 +9,18 @@ Todos os apps desta pasta são deployados por **uma única stack CloudFormation*
 | `card-generator/`| HTML estático                            | S3 `card-plenaria-up-webpage` (bucket pré-existente, fora do CloudFormation — só sync) |
 | `cca-form/`      | 2 Lambdas + API Gateway + DynamoDB + frontend estático | S3 `cca-frei-tito-frontend-prod`, tabela `cca-reservations-prod` |
 | `journal-master/`| vazio — nada é deployado                 | —                                                    |
+| `../hub/`        | PWA Vite + React (lint + build no CI)    | S3 privado `mapp-hub-prod` + CloudFront (HTTPS), URL no output `HubURL` |
 
 ## Como funciona o deploy
 
-Push na `main` tocando `apps/**` dispara o workflow:
+Push na `main` tocando `apps/**` ou `hub/**` dispara o workflow:
 
 1. `npm ci` em `apps/` (instala `serverless@3` + `serverless-s3-sync`).
 2. `npm ci` + `npm test` + `npm run build` em `apps/msg-template` — **os testes bloqueiam o deploy**.
-3. `npx serverless deploy --stage prod` — sobe Lambdas/infra e o plugin `serverless-s3-sync` sincroniza os quatro sites estáticos.
-4. Pós-deploy: captura o `ServiceEndpoint` do API Gateway, regrava `cca-form/frontend/config.js` com a URL real e faz `aws s3 cp` só desse arquivo.
+3. `npm ci` + `npm run lint` + `npm run build` em `hub/`.
+4. `npx serverless deploy --stage prod` — sobe Lambdas/infra e o plugin `serverless-s3-sync` sincroniza os sites estáticos e o `hub/dist` (com `index.html`, `sw.js`, `registerSW.js`, `manifest.webmanifest` e `workbox-*.js` em `no-cache`, e `assets/**` imutável).
+5. Invalida no CloudFront os pontos de entrada do hub (`/index.html`, `/sw.js`, ...). As credenciais AWS precisam de permissão `cloudfront:*Distribution*`, `cloudfront:*OriginAccessControl*` e `cloudfront:CreateInvalidation`.
+6. Pós-deploy: captura o `ServiceEndpoint` do API Gateway, regrava `cca-form/frontend/config.js` com a URL real e faz `aws s3 cp` só desse arquivo.
 
 Credenciais: secrets `AWS_ACCESS_KEY_ID` e `AWS_SECRET_ACCESS_KEY` do repositório.
 
@@ -27,6 +30,7 @@ Deploy manual:
 cd apps
 npm ci
 (cd msg-template && npm ci && npm run build)
+(cd ../hub && npm ci && npm run build)
 npx serverless deploy --stage prod
 ```
 
@@ -63,3 +67,16 @@ Observações:
 - `wpp-template-prod` muda de região (us-east-1 → sa-east-1). Após deletar o bucket, o nome pode levar de minutos até ~1h para ficar disponível na nova região; se o primeiro deploy falhar com "bucket already exists", aguarde e rode de novo.
 - O hub apontava o bilhete-unico para um bucket legado (`kcalixto-sa-east-1-bilhete-unico-static-site`), anterior ao IaC; o link foi atualizado para o bucket da stack. O bucket legado pode ser deletado quando confirmar que nada mais o usa.
 - O workflow antigo do card-generator tinha um bug de `working-directory` e sincronizava a pasta `hub/` para o bucket `card-plenaria-up-webpage` (com `--delete`, provavelmente removendo `card_plenaria.html`). O primeiro deploy da stack unificada corrige o conteúdo do bucket automaticamente.
+
+## Migração do hub para PWA + CloudFront (executar uma vez, depois do primeiro deploy)
+
+O hub saía do workflow `deploy-hub.yml` para o bucket `mapp-hub-ui-sa-east-1` (HTTP, criado fora do IaC). Agora ele faz parte desta stack, num bucket novo e privado (`mapp-hub-prod`) atrás de um CloudFront. O app Android em React Native + WebView (`mobile/`) foi removido: o hub é instalado como PWA.
+
+1. Depois do primeiro deploy, pegue a URL nova: `npx serverless info --stage prod --verbose` → `HubURL`.
+2. Abra no celular, instale o PWA e confira que tudo funciona (inclusive offline).
+3. Desinstale o APK antigo (`mapp`) dos aparelhos.
+4. Remova o bucket antigo, que nada mais usa:
+
+   ```sh
+   aws s3 rb s3://mapp-hub-ui-sa-east-1 --force
+   ```

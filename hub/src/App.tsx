@@ -96,7 +96,7 @@ function App() {
               <div className="site-cover-wrapper">
                 <img
                   className="site-cover"
-                  src={`/${site.slug}.jpg`}
+                  src={site.cover ?? `/${site.slug}.jpg`}
                   alt=""
                   loading="lazy"
                   onError={(event) => {
@@ -111,7 +111,7 @@ function App() {
               </div>
               <span className="site-title">{site.title}</span>
             </a>
-            <input className="site-url" value={site.url} />
+            <input className="site-url" value={site.url} readOnly />
           </li>
         ))}
       </ul>

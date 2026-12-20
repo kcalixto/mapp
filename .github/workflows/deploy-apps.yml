@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - 'apps/**'
+      - 'hub/**'
       - '.github/workflows/deploy-apps.yml'
   workflow_dispatch:
 
@@ -25,11 +26,12 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: npm
           cache-dependency-path: |
             apps/package-lock.json
             apps/msg-template/package-lock.json
+            hub/package-lock.json
 
       - name: Install deploy tooling (serverless v3)
         run: npm ci
@@ -46,6 +48,18 @@ jobs:
         run: npm run build
         working-directory: apps/msg-template
 
+      - name: Install hub dependencies
+        run: npm ci
+        working-directory: hub
+
+      - name: Lint hub
+        run: npm run lint
+        working-directory: hub
+
+      - name: Build hub (PWA)
+        run: npm run build
+        working-directory: hub
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -55,3 +69,12 @@ jobs:
 
       - name: Deploy unified stack
         run: npx serverless deploy --stage prod --verbose
+
+      # index.html / sw.js are already no-cache at the origin; this just makes
+      # the new version visible at the edge immediately after deploy.
+      - name: Invalidate hub entry points on CloudFront
+        run: |
+          DIST_ID=$(aws cloudformation describe-stacks --stack-name mapp-apps-prod \
+            --query "Stacks[0].Outputs[?OutputKey=='HubDistributionId'].OutputValue" --output text)
+          aws cloudfront create-invalidation --distribution-id "$DIST_ID" \
+            --paths /index.html /sw.js /registerSW.js /manifest.webmanifest
