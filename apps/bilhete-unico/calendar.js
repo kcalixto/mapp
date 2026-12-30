@@ -26,7 +26,7 @@ const MONTH_NAMES = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
-let currentYear;
+let currentYear; // ano/mês exibidos no calendário
 let currentMonth0; // 0-indexed for Date constructor
 let daySelections; // { "1": "bus-round", "5": null, ... }
 
@@ -56,9 +56,9 @@ function calcCalendarTotal() {
 }
 
 function updateCalendarTotalDisplay() {
-  const total = calcCalendarTotal();
   document.getElementById("calendar-total-result").textContent =
-    total.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    formatBRL(calcCalendarTotal());
+  updateGrandTotal();
 }
 
 // --- Rendering ---
@@ -81,19 +81,21 @@ function buildDayClasses(tripType, isToday) {
 
   if (tripType) {
     const cfg = TRIP_CONFIG[tripType];
-    const ring = isToday ? "ring-2 ring-offset-1 ring-indigo-600 " : "";
+    const ring = isToday ? "ring-2 ring-offset-1 ring-gray-400 " : "";
     return base + ring + cfg.bgClass + " " + cfg.textClass;
   }
 
   if (isToday) {
-    return base + "bg-indigo-600 text-white font-bold shadow-md";
+    return base + "bg-gray-200 text-gray-800 font-bold hover:bg-indigo-100";
   }
 
   return base + "text-gray-700 hover:bg-indigo-100";
 }
 
 function renderCalendar() {
-  const today = new Date().getDate();
+  const now = new Date();
+  const isCurrentMonth =
+    currentYear === now.getFullYear() && currentMonth0 === now.getMonth();
 
   document.getElementById("calendar-month-year").textContent =
     `${MONTH_NAMES[currentMonth0]} ${currentYear}`;
@@ -112,7 +114,7 @@ function renderCalendar() {
 
   for (let day = 1; day <= daysInMonth; day++) {
     const tripType = daySelections[String(day)] ?? null;
-    const isToday = day === today;
+    const isToday = isCurrentMonth && day === now.getDate();
 
     const cell = document.createElement("div");
     cell.textContent = day;
@@ -141,17 +143,34 @@ function handleDayClick(day) {
   updateCalendarTotalDisplay();
 }
 
+// offset: 0 = mês atual, 1 = mês seguinte. Cada mês tem a própria seleção salva,
+// e os totais consideram só o mês exibido.
+function showMonth(offset) {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  currentYear = target.getFullYear();
+  currentMonth0 = target.getMonth();
+  daySelections = loadSelections();
+
+  document.getElementById("calendar-prev").disabled = offset === 0;
+  document.getElementById("calendar-next").disabled = offset === 1;
+
+  renderCalendar();
+  updateCalendarTotalDisplay();
+}
+
 // --- Init ---
 
 function initCalendar() {
-  const now = new Date();
-  currentYear = now.getFullYear();
-  currentMonth0 = now.getMonth();
-  daySelections = loadSelections();
+  document
+    .getElementById("calendar-prev")
+    .addEventListener("click", () => showMonth(0));
+  document
+    .getElementById("calendar-next")
+    .addEventListener("click", () => showMonth(1));
 
   renderLegend();
-  renderCalendar();
-  updateCalendarTotalDisplay();
+  showMonth(0);
 }
 
 initCalendar();

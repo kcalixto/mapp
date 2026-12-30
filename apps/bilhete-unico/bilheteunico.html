@@ -121,10 +121,27 @@
         <div class="bg-white rounded-lg shadow p-4">
           <div class="flex items-center justify-between mb-3">
             <h3
-              class="text-xl font-bold text-gray-800 capitalize"
+              class="text-lg sm:text-xl font-bold text-gray-800 capitalize whitespace-nowrap"
               id="calendar-month-year"
             ></h3>
-            <i class="fa-regular fa-calendar-days text-indigo-500 text-xl"></i>
+            <div class="flex -mr-3">
+              <button
+                type="button"
+                id="calendar-prev"
+                aria-label="Mês atual"
+                class="w-10 h-10 flex items-center justify-center rounded-full text-indigo-600 hover:bg-indigo-100 transition-colors disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+              >
+                <i class="fa-solid fa-chevron-left"></i>
+              </button>
+              <button
+                type="button"
+                id="calendar-next"
+                aria-label="Mês seguinte"
+                class="w-10 h-10 flex items-center justify-center rounded-full text-indigo-600 hover:bg-indigo-100 transition-colors disabled:text-gray-300 disabled:hover:bg-transparent disabled:cursor-not-allowed"
+              >
+                <i class="fa-solid fa-chevron-right"></i>
+              </button>
+            </div>
           </div>
 
           <div id="calendar-legend" class="flex gap-2 flex-wrap mb-3"></div>
@@ -161,9 +178,25 @@
           * Clique nos dias para registrar o tipo de viagem realizada.
         </p>
       </div>
+
+      <div
+        class="md:col-span-2 bg-indigo-600 rounded-xl p-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-white"
+      >
+        <div>
+          <span class="text-lg font-semibold">Total geral</span>
+          <p class="text-xs text-indigo-100 mt-1">
+            Viagens digitadas + dias selecionados no mês exibido
+          </p>
+        </div>
+        <span
+          class="text-3xl font-black tracking-tight whitespace-nowrap"
+          id="grand-total-result"
+          >R$ 0,00</span
+        >
+      </div>
     </div>
 
-    <script src="calculator.js"></script>
-    <script src="calendar.js"></script>
+    <script src="calculator.js?v=2"></script>
+    <script src="calendar.js?v=2"></script>
   </body>
 </html>
